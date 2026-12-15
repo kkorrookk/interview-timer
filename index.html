@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>면접 타이머</title>
+<meta name="claude:search" content="동그랗고 귀여운 초시계 모양의 면접 타이머 앱. 시계 꼭지의 시작·종료 버튼으로 정해진 시간(기본 5분)을 재고, 종료 1분 전에 땡, 끝나면 딩동댕동 차임과 안내 음성이 나온다. 초시계 옆 버튼을 누르면 시계가 뒤집히며 뒷면에서 시간, 예고, 음량, 문구를 설정한다. 맥 앱으로 설치하면 창 테두리 없이 동그란 시계만 화면에 띄울 수 있고 메뉴 막대에 남은 시간이 보인다.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["menu-bar", "overlay"]}</script>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#ffe1ea;--ink:#3a1d45;--sub:#7a5a84;--body:#fff;--dial:#fff6f9;--rim:#3a1d45;--soft:#ffd0dc;--go:#ff5a76;--arc:#ff5a76}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#24142c;--ink:#fbe8ff;--sub:#c9abd3;--body:#3b2547;--dial:#2e1c38;--rim:#f2d2ff;--soft:#4a2c58}}
+@supports (color:light-dark(red,red)){:root{--bg:light-dark(#ffe1ea,#24142c);--ink:light-dark(#3a1d45,#fbe8ff);--sub:light-dark(#7a5a84,#c9abd3);--body:light-dark(#fff,#3b2547);--dial:light-dark(#fff6f9,#2e1c38);--rim:light-dark(#3a1d45,#f2d2ff);--soft:light-dark(#ffd0dc,#4a2c58)}}
+:root[data-theme=dark]{--bg:#24142c;--ink:#fbe8ff;--sub:#c9abd3;--body:#3b2547;--dial:#2e1c38;--rim:#f2d2ff;--soft:#4a2c58}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+body[data-s=warn]{--arc:#ff9a1f}body[data-s=done]{--arc:#e5193f}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0}
+:focus-visible{outline:3px solid #8a6cff;outline-offset:2px}
+.j{font-family:Jua,"Noto Sans KR",sans-serif;font-weight:400}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body data-s="idle">
+
+<style>
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 20px 4px;app-region:drag;-webkit-app-region:drag}
+body.desk header{padding-left:84px;min-height:52px}
+header h1{margin:0;font-size:22px}
+#cnt{font-size:16px;color:var(--sub)}#cnt b{color:var(--ink);font-size:20px}
+#go{background:var(--go);color:#fff}
+#stop{background:var(--rim);color:var(--bg)}
+</style>
+<header><h1 class="j">면접 타이머</h1><span id="cnt" class="j"><b id="nth">0</b> 번째</span></header>
+
+
+<style>
+main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 20px 16px}
+.watch{--w:min(80vw,360px,50vh);position:relative;width:var(--w);margin-top:calc(var(--w)*.21);-webkit-perspective:1200px;perspective:1200px}
+.watch.ring{animation:wob .9s ease}
+@keyframes wob{0%,100%{transform:rotate(0)}15%{transform:rotate(-6deg)}30%{transform:rotate(5deg)}45%{transform:rotate(-4deg)}60%{transform:rotate(3deg)}75%{transform:rotate(-1deg)}}
+.crown{position:absolute;left:50%;top:calc(var(--w)*-.21);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;z-index:2}
+#crown{width:calc(var(--w)*.36);height:calc(var(--w)*.15);background:var(--go);color:#fff;border:5px solid var(--rim);border-radius:99px;font-size:calc(var(--w)*.075);line-height:1;padding:0;transition:background .2s,transform .1s;app-region:no-drag;-webkit-app-region:no-drag}
+#crown:active{transform:translateY(4px)}
+body[data-s=run] #crown,body[data-s=warn] #crown{background:var(--rim);color:var(--bg)}
+.crown{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.crown.bk{-webkit-transform:translateX(-50%) rotateY(180deg);transform:translateX(-50%) rotateY(180deg);pointer-events:none}
+#crown2{width:calc(var(--w)*.36);height:calc(var(--w)*.15);background:var(--soft);color:var(--ink);border:5px solid var(--rim);border-radius:99px;font-size:calc(var(--w)*.075);line-height:1;padding:0}
+body.set .crown:not(.bk){pointer-events:none}body.set .crown.bk{pointer-events:auto}
+.crown b{display:block;width:calc(var(--w)*.1);height:calc(var(--w)*.07);background:var(--body);border:5px solid var(--rim);border-top:0;margin-top:-3px}
+.feet{position:absolute;left:0;right:0;bottom:calc(var(--w)*-.05);display:flex;justify-content:center;gap:calc(var(--w)*.34)}
+.feet i{width:calc(var(--w)*.15);height:calc(var(--w)*.09);background:var(--rim);border-radius:50% 50% 40% 40%}
+#gear{app-region:no-drag;-webkit-app-region:no-drag;position:absolute;right:calc(var(--w)*-.1);top:50%;transform:translateY(-50%);width:54px;height:62px;border-radius:16px;background:var(--soft);border:5px solid var(--rim);display:grid;place-items:center;z-index:2;transition:background .2s}
+#gear:hover{background:var(--go);color:#fff}
+#gear svg{width:24px;height:24px;fill:currentColor}
+#gear .ok{display:none}.flipped~#gear .ok,body.set #gear .ok{display:block}body.set #gear .cog{display:none}
+#gear small{position:absolute;top:100%;margin-top:4px;font-size:13px;color:var(--sub);white-space:nowrap}
+.disc{position:relative;width:var(--w);height:var(--w);-webkit-transform-style:preserve-3d;transform-style:preserve-3d;transition:transform .75s cubic-bezier(.5,-.3,.3,1.35)}
+body.set .disc{-webkit-transform:rotateY(180deg);transform:rotateY(180deg)}
+.back,body.set .front{pointer-events:none}body.set .back{pointer-events:auto}
+.face{position:absolute;top:0;left:0;right:0;bottom:0;border-radius:50%;border:calc(var(--w)*.035) solid var(--rim);background:var(--body);backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 10px 0 #0000001a}
+.front svg{width:100%;height:100%;display:block}
+.back{-webkit-transform:rotateY(180deg);transform:rotateY(180deg);background:radial-gradient(circle,var(--dial) 0 58%,var(--soft) 58.5% 60%,var(--dial) 60.5%)}
+</style>
+<main>
+  <div class="watch" id="watch">
+    <div class="disc" id="disc">
+      <div class="crown"><button id="crown" class="j" type="button">시작</button><b></b></div>
+      <div class="crown bk"><button id="crown2" class="j" type="button" tabindex="-1">설정</button><b></b></div>
+      <div class="face front"><svg viewBox="0 0 200 200" aria-hidden="true">
+        <circle cx="100" cy="100" r="90" fill="var(--dial)"/>
+        <g id="ticks"></g>
+        <circle cx="100" cy="100" r="78" fill="none" stroke="var(--soft)" stroke-width="9"/>
+        <circle id="arc" cx="100" cy="100" r="78" fill="none" stroke="var(--arc)" stroke-width="9" stroke-linecap="round" transform="rotate(-90 100 100)" stroke-dasharray="490.1" stroke-dashoffset="0"/>
+        <text id="clock" x="100" y="104" text-anchor="middle" class="j" font-size="48" fill="var(--ink)">5:00</text>
+        <text id="st" x="100" y="126" text-anchor="middle" font-size="11" font-weight="700" fill="var(--sub)">대기 중</text>
+        <ellipse cx="72" cy="150" rx="9" ry="5" fill="#ff9db1" opacity=".7"/><ellipse cx="128" cy="150" rx="9" ry="5" fill="#ff9db1" opacity=".7"/>
+        <g id="eyes" fill="var(--ink)"><circle cx="84" cy="143" r="4"/><circle cx="116" cy="143" r="4"/></g>
+        <path id="mouth" d="M93 151 q7 7 14 0" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>
+      </svg></div>
+      <div class="face back" id="back" aria-hidden="true">
+<style>
+.bin{position:absolute;top:12%;bottom:12%;left:11%;right:11%;overflow-y:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;font-size:14px;text-align:center;scrollbar-width:thin}
+.bin h2{margin:0;font-size:20px}
+.r{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap}
+.r input[type=number]{width:58px;height:38px;font-size:16px;text-align:center;border:2px solid var(--rim);border-radius:12px;background:var(--body)}
+.chips{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+.chips button,.mini{background:var(--body);border:2px solid var(--rim);border-radius:99px;min-height:32px;padding:0 9px;font-size:13px}
+.chips button[aria-pressed=true]{background:var(--go);border-color:var(--go);color:#fff}
+.r input[type=range]{width:110px;accent-color:var(--go)}
+.r input[type=checkbox]{width:20px;height:20px;accent-color:var(--go)}
+details{width:100%}summary{cursor:pointer;color:var(--sub);font-size:13px}
+details input{width:100%;height:36px;font-size:15px;margin-top:5px;border:2px solid var(--rim);border-radius:10px;padding:0 8px;background:var(--body)}
+#done{background:var(--rim);color:var(--bg);border-radius:99px;min-height:40px;padding:0 26px;font-size:18px;margin-top:2px}
+</style>
+        <div class="bin">
+          <div class="r"><input id="min" type="number" min="0" max="180" inputmode="numeric" aria-label="분">분<input id="sec" type="number" min="0" max="59" inputmode="numeric" aria-label="초">초</div>
+          <div class="chips" id="pre"></div>
+          <div class="r">끝나기<input id="warn" type="number" min="0" max="3600" inputmode="numeric" aria-label="예고 초">초 전에 땡</div>
+          <div class="r">음량<input id="vol" type="range" min="0" max="1" step="0.05" aria-label="음량"><label class="r">음성<input id="voice" type="checkbox"></label></div>
+          <div class="r"><button class="mini" id="t1" type="button">▶ 땡</button><button class="mini" id="t2" type="button">▶ 딩동댕동</button></div>
+          <details><summary>안내 문구 · 회차</summary><input id="wtxt" type="text" aria-label="예고 문구"><input id="etxt" type="text" aria-label="종료 문구"><button class="mini" id="rst" type="button" style="margin-top:6px">회차 0으로</button> <button class="mini" id="sq" type="button" style="margin-top:6px">일반 창으로</button></details>
+        </div>
+      </div>
+    </div>
+    <button id="gear" type="button" aria-label="설정"><svg class="cog" viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.7 7.7 0 0 0-1.7-1L15 3.2h-4l-.4 2.7a7.7 7.7 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.7 7.7 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.7 7.7 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg><svg class="ok" viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg><small class="j" id="gearlbl">설정</small></button>
+    <div id="grab" aria-hidden="true"></div>
+    <div class="feet"><i></i><i></i></div>
+  </div>
+  <button id="xbtn" type="button" aria-label="앱 닫기" title="앱 닫기"><i>✕</i></button>
+</main>
+
+<style>
+footer{text-align:center;padding:4px 20px 18px;min-height:40px}
+#inst,#roundbtn{background:var(--rim);color:var(--bg);border-radius:99px;min-height:40px;padding:0 18px;font-size:15px;margin-top:6px}
+</style>
+<footer><button id="inst" class="j" type="button" hidden>맥 앱으로 설치</button><button id="roundbtn" class="j" type="button" hidden>동그란 시계만 띄우기</button></footer>
+<style>
+html.round,body.round{background:transparent!important}
+body.round header,body.round footer{display:none}
+body.round main{padding:0}
+body.round .watch{--w:310px}
+body.round .bin{gap:5px}
+#grab{display:none;position:absolute;left:12%;right:12%;top:calc(var(--w)*.12);height:calc(var(--w)*.76);border-radius:50%;cursor:grab;z-index:1;touch-action:none}
+body.round:not(.set) #grab{display:block}#grab.drag{cursor:grabbing}
+#xbtn{display:none;position:fixed;right:6px;bottom:6px;width:44px;height:44px;border-radius:50%;background:transparent;padding:0;place-items:center;opacity:.4;transition:opacity .2s;app-region:no-drag;-webkit-app-region:no-drag}
+body.round #xbtn{display:grid}#xbtn:hover,#xbtn.arm{opacity:1}
+#xbtn i{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--rim);color:var(--bg);font-style:normal;font-size:16px;line-height:1}
+#xbtn.arm i{background:#e5193f;color:#fff}
+.desk .back{app-region:no-drag;-webkit-app-region:no-drag}
+#sq{display:none}body.round #sq{display:inline-flex}
+body.round #gear small{display:none}
+</style>
+
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const KEY='interview-timer-v1';
+const S={v:2,round:true,min:5,sec:0,warn:60,voice:true,vol:.8,wtxt:'1분 남았습니다.',etxt:'면접이 종료되었습니다.',count:0};
+try{
+  const old=JSON.parse(localStorage.getItem(KEY)||'{}');
+  /* 예전 기본값(4:30)으로 저장돼 있으면 새 기본값 5:00으로 한 번 바꿔 줌 */
+  if(!(old.v>=2)&&+old.min===4&&+old.sec===30){old.min=5;old.sec=0}
+  old.v=2;Object.assign(S,old);
+}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+let ctx=null,master=null,session=null,state='idle',t0=0,dur=0,warnMs=0,hasWarn=false,warned=false,timers=[];
+let D=null,trayOn=false,trayAsked=false,lastTray='';
+const C=2*Math.PI*78;
+
+const fmt=ms=>{const s=Math.ceil(ms/1000),m=Math.floor(s/60);return m+':'+String(s%60).padStart(2,'0')};
+const setMs=()=>(Math.max(0,+S.min||0)*60+Math.max(0,+S.sec||0))*1000;
+
+$('ticks').innerHTML=Array.from({length:12},(_,i)=>`<line x1="100" y1="14" x2="100" y2="${i%3?20:24}" stroke="var(--rim)" stroke-width="${i%3?2:3.5}" stroke-linecap="round" transform="rotate(${i*30} 100 100)"/>`).join('');
+
+/* 소리 */
+function audio(){
+  if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.connect(ctx.destination)}
+  master.gain.value=S.vol;
+  if(ctx.state!=='running')ctx.resume();
+}
+function tone(out,t,f,len,amp,parts){
+  for(const [r,a,d] of parts){
+    const o=ctx.createOscillator(),g=ctx.createGain();
+    o.type='sine';o.frequency.value=f*r;
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(amp*a,t+.006);
+    g.gain.exponentialRampToValueAtTime(.0001,t+len*d);
+    o.connect(g);g.connect(out);o.start(t);o.stop(t+len*d+.05);
+  }
+}
+const BELL=[[1,1,1],[2,.45,.7],[2.76,.3,.5],[5.4,.16,.3],[8.93,.08,.2]];
+const CHIME=[[1,1,1],[2,.25,.55],[3,.08,.35],[4.2,.05,.2]];
+const ding=(out,t)=>tone(out,t,880,3.2,.5,BELL);
+const dingdong=(out,t)=>[659.25,523.25,587.33,392].forEach((f,i)=>tone(out,t+i*.62,f,2.4,.42,CHIME));
+
+function speak(txt){
+  if(!S.voice||!txt||!('speechSynthesis' in window))return;
+  try{
+    const u=new SpeechSynthesisUtterance(txt);u.lang='ko-KR';u.volume=Math.max(.1,S.vol);
+    const v=speechSynthesis.getVoices().find(v=>/^ko/i.test(v.lang));if(v)u.voice=v;
+    speechSynthesis.cancel();speechSynthesis.speak(u);
+  }catch(e){}
+}
+const later=(fn,ms)=>timers.push(setTimeout(fn,ms));
+function unlockSpeech(){try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
+function wobble(){const w=$('watch');w.classList.remove('ring');void w.offsetWidth;w.classList.add('ring')}
+
+function clear(){
+  if(session){try{session.disconnect()}catch(e){}session=null}
+  timers.forEach(clearTimeout);timers=[];
+  try{speechSynthesis.cancel()}catch(e){}
+}
+
+function start(){
+  audio();unlockSpeech();clear();
+  dur=setMs();if(dur<=0)return;
+  warnMs=Math.max(0,+S.warn||0)*1000;hasWarn=warnMs>0&&warnMs<dur;warned=false;
+  session=ctx.createGain();session.connect(master);
+  const base=ctx.currentTime+.1;
+  if(hasWarn)ding(session,base+(dur-warnMs)/1000);
+  dingdong(session,base+dur/1000);
+  t0=performance.now()+100;state='run';
+  S.count=(+S.count||0)+1;save();
+  document.body.classList.remove('set');
+  askTray();tick();
+}
+function stop(){
+  clear();state='idle';tick();
+}
+
+const MOUTH={idle:'M93 151 q7 7 14 0',run:'M93 151 q7 7 14 0',warn:'M96 152 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0',done:'M91 149 q9 12 18 0 z'};
+function tick(){
+  let left=setMs(),el=0;
+  if(state!=='idle'){
+    el=performance.now()-t0;left=Math.max(0,dur-Math.max(0,el));
+    if(state==='run'&&hasWarn&&!warned&&left<=warnMs){warned=true;state='warn';wobble();later(()=>speak(S.wtxt),1300)}
+    if((state==='run'||state==='warn')&&left<=0){
+      state='done';wobble();later(wobble,1300);later(()=>speak(S.etxt),2700);
+      
+    }
+  }
+  const lbl={idle:'대기 중',run:'면접 중',warn:'곧 끝나요',done:'끝!'}[state];
+  document.body.dataset.s=state;
+  $('st').textContent=(state==='idle'?'':(S.count||0)+'번째 · ')+lbl;
+  $('crown').textContent=(state==='run'||state==='warn')?'종료':'시작';
+  $('clock').textContent=fmt(left);
+  $('arc').setAttribute('stroke-dashoffset',state==='idle'?0:C*Math.min(1,Math.max(0,el)/dur));
+  $('mouth').setAttribute('d',MOUTH[state]);
+  $('mouth').setAttribute('fill',state==='done'?'var(--ink)':'none');
+  $('nth').textContent=S.count||0;
+  document.title=state==='idle'?'면접 타이머':fmt(left)+' · '+lbl;
+  updTray(fmt(left),lbl);
+}
+
+/* 탭이나 창이 뒤에 있어도 느려지지 않도록 워커로 시간 확인 */
+try{
+  const wk=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),200)'],{type:'text/javascript'})));
+  wk.onmessage=tick;
+}catch(e){}
+/* 휴대폰 등에서 워커가 안 뜨는 경우를 대비한 기본 타이머 */
+setInterval(tick,250);
+document.addEventListener('visibilitychange',tick);
+/* 일부 휴대폰 보기 화면에서 타이머가 멈추는 경우 대비: 화면 그리기 주기로도 확인 */
+var lastRaf=0;(function raf(ts){if(ts-lastRaf>200){lastRaf=ts;tick()}requestAnimationFrame(raf)})(0);
+
+/* 설정 (시계 뒷면) */
+const PRE=[[4,30],[5,0]];
+function syncPre(){$('pre').innerHTML=PRE.map(([m,s])=>`<button type="button" data-m="${m}" data-s="${s}" aria-pressed="${+S.min===m&&+S.sec===s}">${m}:${String(s).padStart(2,'0')}</button>`).join('')}
+$('min').value=S.min;$('sec').value=S.sec;$('warn').value=S.warn;$('vol').value=S.vol;
+$('voice').checked=!!S.voice;$('wtxt').value=S.wtxt;$('etxt').value=S.etxt;syncPre();
+const onSet=()=>{
+  S.min=Math.max(0,parseInt($('min').value)||0);S.sec=Math.min(59,Math.max(0,parseInt($('sec').value)||0));
+  S.warn=Math.max(0,parseInt($('warn').value)||0);S.vol=+$('vol').value;S.voice=$('voice').checked;
+  S.wtxt=$('wtxt').value;S.etxt=$('etxt').value;
+  if(master)master.gain.value=S.vol;
+  save();syncPre();if(state==='idle')tick();
+};
+['min','sec','warn','vol','voice','wtxt','etxt'].forEach(id=>$(id).addEventListener('input',onSet));
+$('pre').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('min').value=b.dataset.m;$('sec').value=b.dataset.s;onSet()});
+function flip(on){
+  document.body.classList.toggle('set',on);
+  $('back').setAttribute('aria-hidden',!on);
+  $('gearlbl').textContent=on?'완료':'설정';
+  if(on)setTimeout(()=>$('min').focus({preventScroll:true}),500);
+}
+$('crown2').addEventListener('click',()=>flip(false));
+$('gear').addEventListener('click',()=>flip(!document.body.classList.contains('set')));
+
+$('crown').addEventListener('click',()=>(state==='run'||state==='warn')?stop():start());
+$('rst').addEventListener('click',()=>{S.count=0;save();tick()});
+$('t1').addEventListener('click',()=>{audio();ding(master,ctx.currentTime+.05);wobble();later(()=>speak(S.wtxt),1300)});
+$('t2').addEventListener('click',()=>{audio();dingdong(master,ctx.currentTime+.05);wobble();later(()=>speak(S.etxt),2700)});
+document.addEventListener('keydown',e=>{
+  if(e.target.closest('input,details'))return;
+  if(e.code==='Space'){e.preventDefault();start()}
+  if(e.key==='Escape'){document.body.classList.contains('set')?flip(false):stop()}
+});
+try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices()}catch(e){}
+
+/* 맥 앱 */
+function drawIcon(){
+  const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+  const rr=(x,y,w,h,r)=>{g.beginPath();g.roundRect(x,y,w,h,r)};
+  rr(16,16,224,224,52);g.fillStyle='#ffe1ea';g.fill();
+  g.lineWidth=9;g.strokeStyle='#3a1d45';
+  rr(103,38,50,22,11);g.fillStyle='#ff5a76';g.fill();g.stroke();
+  g.fillStyle='#fff';g.fillRect(118,58,20,16);g.strokeRect(118,58,20,16);
+  g.beginPath();g.arc(128,145,80,0,7);g.fillStyle='#fff';g.fill();g.stroke();
+  g.beginPath();g.arc(128,145,62,-Math.PI/2,Math.PI*1.1);g.strokeStyle='#ff5a76';g.lineWidth=12;g.lineCap='round';g.stroke();
+  g.fillStyle='#3a1d45';[[108,140],[148,140]].forEach(([x,y])=>{g.beginPath();g.arc(x,y,7,0,7);g.fill()});
+  g.fillStyle='#ff9db1';[[94,158],[162,158]].forEach(([x,y])=>{g.beginPath();g.ellipse(x,y,11,6,0,0,7);g.fill()});
+  g.beginPath();g.arc(128,152,11,.15*Math.PI,.85*Math.PI);g.strokeStyle='#3a1d45';g.lineWidth=5;g.stroke();
+  return c.toDataURL('image/png');
+}
+function trayIcon(){
+  const c=document.createElement('canvas');c.width=c.height=36;const g=c.getContext('2d');
+  g.strokeStyle=g.fillStyle='#000';g.lineWidth=3;
+  g.beginPath();g.arc(18,21,12,0,7);g.stroke();
+  g.fillRect(14,2,8,4);g.fillRect(16.5,5,3,4);
+  g.beginPath();g.moveTo(18,21);g.lineTo(18,13);g.stroke();
+  return c.toDataURL('image/png');
+}
+let TICON='';
+function updTray(t,lbl){
+  if(!trayOn||!D||!D.tray)return;
+  const title=state==='idle'?'면접':t;
+  const key=title+state;if(key===lastTray)return;lastTray=key;
+  D.tray.set({icon:TICON,title,toolTip:'면접 타이머 · '+lbl,menu:[
+    {label:state==='idle'?'면접 시작':'다시 시작',click:start},
+    {label:'종료',click:stop,enabled:state!=='idle'},
+    {type:'separator'},
+    {label:'창 열기',click:()=>D.window.show().catch(()=>{})}
+  ]}).catch(()=>{trayOn=false});
+}
+function askTray(){
+  if(!D||!D.window||trayOn||trayAsked)return;trayAsked=true;
+  D.permissions.request(['menu-bar']).then(m=>{if(m['menu-bar']==='granted'){trayOn=true;lastTray='';tick()}}).catch(()=>{});
+}
+(async()=>{
+  if(!window.claude||typeof window.claude.use!=='function')return;
+  try{D=await window.claude.use('desktop')}catch(e){D=null}
+  if(D&&D.window){
+    document.body.classList.add('desk');
+    const NORMAL={titleBarStyle:'hiddenInset',dragHeight:52,width:440,height:760,minWidth:380,minHeight:660};
+    const ROUND={frame:false,transparent:true,dragHeight:0,hasShadow:false,resizable:false,width:400,height:450};
+    const setRound=on=>{document.body.classList.toggle('round',on);document.documentElement.classList.toggle('round',on)};
+    /* 지금 창이 실제로 테두리 없는 창이면 바로 동그란 모양으로 */
+    const cur=await D.window.getOptions().catch(()=>null);
+    const isRound=!!(cur&&cur.applied&&(cur.applied.frame===false||cur.applied.transparent));
+    setRound(isRound);
+    let ov=await D.permissions.state('overlay').catch(()=>null);
+    if(ov==='unavailable'){await new Promise(r=>setTimeout(r,1500));ov=await D.permissions.state('overlay').catch(()=>null)}
+    let round=isRound;
+    if(ov==='granted'){round=S.round!==false;D.window.setOptions(round?ROUND:NORMAL).catch(()=>{})}
+    else if(ov==='prompt'||ov==='denied'){round=false;D.window.setOptions(NORMAL).catch(()=>{})}
+    setRound(round);
+    D.app.dock.setIcon(drawIcon()).catch(()=>{});
+    TICON=trayIcon();
+    const st=await D.permissions.state('menu-bar').catch(()=>null);
+    if(st==='granted'){trayOn=true;trayAsked=true;tick()}
+    if(!round&&ov!=='unavailable'){
+      const b=$('roundbtn');b.hidden=false;
+      b.onclick=async()=>{
+        const m=await D.permissions.request(['overlay']).catch(()=>null);
+        if(m&&m.overlay==='granted'){S.round=true;save();D.window.setOptions(ROUND).catch(()=>{})}
+        else if(m&&m.overlay==='denied')D.permissions.manage().catch(()=>{});
+      };
+    }
+    const g=$('grab');let drag=null;
+    g.addEventListener('pointerdown',async e=>{
+      if(e.button!==0)return;
+      const sx=e.screenX,sy=e.screenY;try{g.setPointerCapture(e.pointerId)}catch(_){}
+      const b=await D.window.getBounds().catch(()=>null);if(!b)return;
+      drag={sx,sy,x:b.x,y:b.y,nx:b.x,ny:b.y,busy:false};g.classList.add('drag');
+    });
+    g.addEventListener('pointermove',e=>{
+      if(!drag)return;
+      drag.nx=Math.round(drag.x+e.screenX-drag.sx);drag.ny=Math.round(drag.y+e.screenY-drag.sy);
+      if(drag.busy)return;drag.busy=true;const d=drag;
+      requestAnimationFrame(()=>D.window.setBounds({x:d.nx,y:d.ny}).catch(()=>{}).finally(()=>{d.busy=false;if(drag===d&&(d.nx!==d.lx||d.ny!==d.ly)){d.lx=d.nx;d.ly=d.ny}}));
+    });
+    const endDrag=()=>{if(drag){const d=drag;D.window.setBounds({x:d.nx,y:d.ny}).catch(()=>{})}drag=null;g.classList.remove('drag')};
+    g.addEventListener('pointerup',endDrag);g.addEventListener('pointercancel',endDrag);
+    let armT=0;
+    $('xbtn').onclick=()=>{
+      const x=$('xbtn');
+      if((state==='run'||state==='warn')&&!x.classList.contains('arm')){
+        x.classList.add('arm');x.title='면접 중이에요. 한 번 더 누르면 닫혀요';clearTimeout(armT);
+        armT=setTimeout(()=>{x.classList.remove('arm');x.title='앱 닫기'},2500);return;
+      }
+      clear();
+      try{window.close()}catch(_){}
+      setTimeout(()=>D.window.hide().catch(()=>{}),300);
+    };
+    $('sq').onclick=()=>{S.round=false;save();D.window.setOptions(NORMAL).catch(()=>{})};
+    document.addEventListener('contextmenu',e=>{
+      if(e.target.closest('input'))return;
+      e.preventDefault();
+      D.Menu.popup([
+        {label:(state==='run'||state==='warn')?'종료':'면접 시작',click:()=>(state==='run'||state==='warn')?stop():start()},
+        {label:'설정',click:()=>flip(true)},
+        {type:'separator'},
+        round?{label:'일반 창으로',click:()=>$('sq').click()}:{label:'동그란 시계만 띄우기',click:()=>$('roundbtn').click(),visible:!$('roundbtn').hidden}
+      ]).catch(()=>{});
+    });
+  }else if(D&&D.install){
+    const show=async s=>{
+      const b=$('inst');
+      if(s==='available'){b.hidden=false;b.textContent='맥 앱으로 설치';b.onclick=()=>D.install.request().then(show).catch(()=>{})}
+      else if(s==='installed'&&D.install.open){b.hidden=false;b.textContent='설치된 앱 열기';b.onclick=()=>D.install.open().catch(()=>{})}
+      else if(s==='installed'||s==='cancelled'){}else b.hidden=true;
+    };
+    show(await D.install.state().catch(()=>'unavailable'));
+  }
+})();
+
+tick();
+})();
+</script>
+</body></html>
