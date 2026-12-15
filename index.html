@@ -96,6 +96,7 @@ details input{width:100%;height:36px;font-size:15px;margin-top:5px;border:2px so
           <div class="chips" id="pre"></div>
           <div class="r">끝나기<input id="warn" type="number" min="0" max="3600" inputmode="numeric" aria-label="예고 초">초 전에 땡</div>
           <div class="r">음량<input id="vol" type="range" min="0" max="1" step="0.05" aria-label="음량"><label class="r">음성<input id="voice" type="checkbox"></label></div>
+          <div id="ttsnote" hidden style="font-size:12px;color:var(--sub);line-height:1.35">이 화면(앱 안 브라우저)은 음성 안내가 안 될 수 있어요. 크롬·사파리로 열어 주세요.</div>
           <div class="r"><button class="mini" id="t1" type="button">▶ 땡</button><button class="mini" id="t2" type="button">▶ 딩동댕동</button></div>
           <details><summary>안내 문구 · 회차</summary><input id="wtxt" type="text" aria-label="예고 문구"><input id="etxt" type="text" aria-label="종료 문구"><button class="mini" id="rst" type="button" style="margin-top:6px">회차 0으로</button> <button class="mini" id="sq" type="button" style="margin-top:6px">일반 창으로</button></details>
         </div>
@@ -189,17 +190,33 @@ const ding=(out,t)=>tone(out,t,880,3.2,.5,BELL);
 const dingdong=(out,t)=>[659.25,523.25,587.33,392].forEach((f,i)=>tone(out,t+i*.62,f,2.4,.42,CHIME));
 const startChime=(out,t)=>{tone(out,t,523.25,1.4,.4,CHIME);tone(out,t+.16,783.99,1.8,.42,CHIME)};
 
+const hasTTS=('speechSynthesis' in window)&&typeof SpeechSynthesisUtterance!=='undefined';
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const INAPP=/KAKAOTALK|NAVER\(|; wv\)|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent);
+let koVoice=null;
+function pickVoice(){try{const ko=speechSynthesis.getVoices().filter(v=>/^ko/i.test(v.lang));koVoice=ko.find(v=>v.localService)||ko[0]||null}catch(e){}}
+function say(txt,useVoice){
+  const u=new SpeechSynthesisUtterance(txt);u.lang='ko-KR';u.rate=1;u.volume=Math.max(.1,S.vol);
+  if(useVoice&&koVoice)u.voice=koVoice;
+  const st={ev:false};u.onstart=u.onend=u.onerror=function(){st.ev=true};
+  try{speechSynthesis.resume()}catch(e){}
+  speechSynthesis.speak(u);
+  return st;
+}
 function speak(txt){
-  if(!S.voice||!txt||!('speechSynthesis' in window))return;
+  if(!S.voice||!txt||!hasTTS)return;
   try{
-    const u=new SpeechSynthesisUtterance(txt);u.lang='ko-KR';u.volume=Math.max(.1,S.vol);
-    const v=speechSynthesis.getVoices().find(v=>/^ko/i.test(v.lang));if(v)u.voice=v;
-    if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(function(){speechSynthesis.speak(u)},120)}
-    else speechSynthesis.speak(u);
+    pickVoice();
+    const go=function(){
+      const st=say(txt,true);
+      /* 안드로이드 등에서 고른 목소리로 안 읽히면, 목소리 지정 없이 한 번 더 */
+      setTimeout(function(){if(!st.ev&&!speechSynthesis.speaking){try{speechSynthesis.cancel()}catch(e){}setTimeout(function(){say(txt,false)},150)}},2500);
+    };
+    if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(go,150)}else go();
   }catch(e){}
 }
 const later=(fn,ms)=>timers.push(setTimeout(fn,ms));
-function unlockSpeech(){try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
+function unlockSpeech(){if(!IOS||!hasTTS)return;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
 function wobble(){const w=$('watch');w.classList.remove('ring');void w.offsetWidth;w.classList.add('ring')}
 
 function clear(){
@@ -298,7 +315,8 @@ document.addEventListener('keydown',e=>{
   if(e.code==='Space'){e.preventDefault();start()}
   if(e.key==='Escape'){document.body.classList.contains('set')?flip(false):stop()}
 });
-try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices()}catch(e){}
+try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch(e){}
+if(!hasTTS||INAPP)$('ttsnote').hidden=false;
 
 /* 맥 앱 */
 function drawIcon(){
