@@ -154,9 +154,24 @@ $('ticks').innerHTML=Array.from({length:12},(_,i)=>`<line x1="100" y1="14" x2="1
 
 /* 소리 */
 function audio(){
+  /* 아이폰: 무음 스위치와 상관없이 소리 나게 (iOS 16.4 이상) */
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
   if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.connect(ctx.destination)}
   master.gain.value=S.vol;
-  if(ctx.state!=='running')ctx.resume();
+  if(ctx.state!=='running'){try{var r=ctx.resume();if(r&&r.catch)r.catch(function(){})}catch(e){}}
+  /* 아이폰 소리 잠금 풀기: 아주 짧은 무음 재생 */
+  try{var b=ctx.createBuffer(1,1,22050),src=ctx.createBufferSource();src.buffer=b;src.connect(ctx.destination);src.start(0)}catch(e){}
+}
+/* 미리 예약해 둔 종소리를 믿어도 되는지: 소리 엔진이 멈춘 적 없이 시계와 맞게 흐르고 있는지 확인 */
+let ctx0=0,wall0=0,live=false;
+function audioOK(){
+  if(!ctx||ctx.state!=='running')return false;
+  return Math.abs(ctx.currentTime-(ctx0+(performance.now()-wall0)/1000))<0.35;
+}
+/* 예약이 어긋났으면 예약을 버리고 지금 바로 울림 */
+function ringNow(fn){
+  if(!live){live=true;if(session){try{session.disconnect()}catch(e){}session=null}}
+  audio();fn(master,ctx.currentTime+.05);
 }
 function tone(out,t,f,len,amp,parts){
   for(const [r,a,d] of parts){
@@ -179,7 +194,8 @@ function speak(txt){
   try{
     const u=new SpeechSynthesisUtterance(txt);u.lang='ko-KR';u.volume=Math.max(.1,S.vol);
     const v=speechSynthesis.getVoices().find(v=>/^ko/i.test(v.lang));if(v)u.voice=v;
-    speechSynthesis.cancel();speechSynthesis.speak(u);
+    if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(function(){speechSynthesis.speak(u)},120)}
+    else speechSynthesis.speak(u);
   }catch(e){}
 }
 const later=(fn,ms)=>timers.push(setTimeout(fn,ms));
@@ -193,7 +209,7 @@ function clear(){
 }
 
 function start(){
-  audio();unlockSpeech();clear();
+  audio();clear();unlockSpeech();
   dur=setMs();if(dur<=0)return;
   warnMs=Math.max(0,+S.warn||0)*1000;hasWarn=warnMs>0&&warnMs<dur;warned=false;
   session=ctx.createGain();session.connect(master);
@@ -202,6 +218,7 @@ function start(){
   if(hasWarn)ding(session,base+(dur-warnMs)/1000);
   dingdong(session,base+dur/1000);
   t0=performance.now()+100;state='run';
+  ctx0=ctx.currentTime;wall0=performance.now();live=false;
   S.count=(+S.count||0)+1;save();
   document.body.classList.remove('set');
   askTray();tick();
@@ -218,9 +235,10 @@ function tick(){
   let left=setMs(),el=0;
   if(state!=='idle'){
     el=performance.now()-t0;left=Math.max(0,dur-Math.max(0,el));
-    if(state==='run'&&hasWarn&&!warned&&left<=warnMs){warned=true;state='warn';wobble();later(()=>speak(S.wtxt),1300)}
+    if(ctx&&ctx.state!=='running'&&(state==='run'||state==='warn')){try{var rr=ctx.resume();if(rr&&rr.catch)rr.catch(function(){})}catch(e){}}
+    if(state==='run'&&hasWarn&&!warned&&left<=warnMs){warned=true;state='warn';wobble();if(live||!audioOK())ringNow(ding);later(()=>speak(S.wtxt),1300)}
     if((state==='run'||state==='warn')&&left<=0){
-      state='done';wobble();later(wobble,1300);later(()=>speak(S.etxt),2700);
+      state='done';wobble();if(live||!audioOK())ringNow(dingdong);later(wobble,1300);later(()=>speak(S.etxt),2700);
       
     }
   }
