@@ -2,7 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>면접 타이머</title>
-<meta name="claude:search" content="동그랗고 귀여운 초시계 모양의 면접 타이머 앱. 시계 꼭지의 시작·종료 버튼으로 정해진 시간(기본 5분)을 재고, 종료 1분 전에 땡, 끝나면 딩동댕동 차임과 안내 음성이 나온다. 초시계 옆 버튼을 누르면 시계가 뒤집히며 뒷면에서 시간, 예고, 음량, 문구를 설정한다. 맥 앱으로 설치하면 창 테두리 없이 동그란 시계만 화면에 띄울 수 있고 메뉴 막대에 남은 시간이 보인다.">
+<meta name="claude:search" content="동그랗고 귀여운 초시계 모양의 면접 타이머 앱. 시계 꼭지의 시작·종료 버튼으로 정해진 시간(기본 5분)을 재고, 종료 1분 전에 음성 안내, 끝나면 딩동댕동 차임과 안내 음성이 나온다. 초시계 옆 버튼을 누르면 시계가 뒤집히며 뒷면에서 시간, 예고, 음량, 문구를 설정한다. 맥 앱으로 설치하면 창 테두리 없이 동그란 시계만 화면에 띄울 수 있고 메뉴 막대에 남은 시간이 보인다.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["menu-bar", "overlay"]}</script>
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -94,10 +94,10 @@ details input{width:100%;height:36px;font-size:15px;margin-top:5px;border:2px so
         <div class="bin">
           <div class="r"><input id="min" type="number" min="0" max="180" inputmode="numeric" aria-label="분">분<input id="sec" type="number" min="0" max="59" inputmode="numeric" aria-label="초">초</div>
           <div class="chips" id="pre"></div>
-          <div class="r">끝나기<input id="warn" type="number" min="0" max="3600" inputmode="numeric" aria-label="예고 초">초 전에 땡</div>
+          <div class="r">끝나기<input id="warn" type="number" min="0" max="3600" inputmode="numeric" aria-label="예고 초">초 전에 안내</div>
           <div class="r">음량<input id="vol" type="range" min="0" max="1" step="0.05" aria-label="음량"><label class="r">음성<input id="voice" type="checkbox"></label></div>
           <div id="ttsnote" hidden style="font-size:12px;color:var(--sub);line-height:1.35">이 화면(앱 안 브라우저)은 음성 안내가 안 될 수 있어요. 크롬·사파리로 열어 주세요.</div>
-          <div class="r"><button class="mini" id="t1" type="button">▶ 땡</button><button class="mini" id="t2" type="button">▶ 딩동댕동</button></div>
+          <div class="r"><button class="mini" id="t1" type="button">▶ 1분 전</button><button class="mini" id="t2" type="button">▶ 딩동댕동</button></div>
           <details><summary>안내 문구 · 회차</summary><input id="wtxt" type="text" aria-label="예고 문구"><input id="etxt" type="text" aria-label="종료 문구"><button class="mini" id="rst" type="button" style="margin-top:6px">회차 0으로</button> <button class="mini" id="sq" type="button" style="margin-top:6px">일반 창으로</button></details>
         </div>
       </div>
@@ -232,7 +232,6 @@ function start(){
   session=ctx.createGain();session.connect(master);
   const base=ctx.currentTime+.1;
   startChime(master,ctx.currentTime+.02);
-  if(hasWarn)ding(session,base+(dur-warnMs)/1000);
   dingdong(session,base+dur/1000);
   t0=performance.now()+100;state='run';
   ctx0=ctx.currentTime;wall0=performance.now();live=false;
@@ -253,7 +252,7 @@ function tick(){
   if(state!=='idle'){
     el=performance.now()-t0;left=Math.max(0,dur-Math.max(0,el));
     if(ctx&&ctx.state!=='running'&&(state==='run'||state==='warn')){try{var rr=ctx.resume();if(rr&&rr.catch)rr.catch(function(){})}catch(e){}}
-    if(state==='run'&&hasWarn&&!warned&&left<=warnMs){warned=true;state='warn';wobble();if(live||!audioOK())ringNow(ding);later(()=>speak(S.wtxt),1300)}
+    if(state==='run'&&hasWarn&&!warned&&left<=warnMs){warned=true;state='warn';wobble();later(()=>speak(S.wtxt),100)}
     if((state==='run'||state==='warn')&&left<=0){
       state='done';wobble();if(live||!audioOK())ringNow(dingdong);later(wobble,1300);later(()=>speak(S.etxt),2700);
       
@@ -308,7 +307,7 @@ $('gear').addEventListener('click',()=>flip(!document.body.classList.contains('s
 
 $('crown').addEventListener('click',()=>(state==='run'||state==='warn')?stop():start());
 $('rst').addEventListener('click',()=>{S.count=0;save();tick()});
-$('t1').addEventListener('click',()=>{audio();ding(master,ctx.currentTime+.05);wobble();later(()=>speak(S.wtxt),1300)});
+$('t1').addEventListener('click',()=>{audio();wobble();later(()=>speak(S.wtxt),100)});
 $('t2').addEventListener('click',()=>{audio();dingdong(master,ctx.currentTime+.05);wobble();later(()=>speak(S.etxt),2700)});
 document.addEventListener('keydown',e=>{
   if(e.target.closest('input,details'))return;
